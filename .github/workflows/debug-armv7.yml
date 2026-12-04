@@ -1,0 +1,52 @@
+name: Debug APK (32-bit + 64-bit)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rust-arm64:
+    uses: ./.github/workflows/build-rust-so.yml
+    with:
+      abi: arm64-v8a
+      save-cache: false
+      upload: true
+  rust-armv7:
+    uses: ./.github/workflows/build-rust-so.yml
+    with:
+      abi: armeabi-v7a
+      save-cache: false
+      upload: true
+  apk:
+    needs: [rust-arm64, rust-armv7]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rust-so-*
+          path: rust-so
+      - name: Place Rust libraries
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a; do
+            test -s "rust-so/rust-so-$abi/libwhatsbridge_rs.so"
+            mkdir -p "app/src/main/jniLibs/$abi"
+            cp "rust-so/rust-so-$abi/libwhatsbridge_rs.so" "app/src/main/jniLibs/$abi/"
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.1"
+      - run: gradle assembleDebug -PWUPP_GITHUB_REPO=${{ github.repository }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wupp-debug-apk-32
+          path: app/build/outputs/apk/debug/*universal*.apk
+          retention-days: 7
