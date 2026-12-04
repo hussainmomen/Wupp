@@ -17,6 +17,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -158,217 +161,121 @@ fun StatusComposerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 18.dp)
-                .padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(bottom = 18.dp)
         ) {
-            Text(
-                text = stringResource(R.string.status_composer_title),
-                fontSize = WuppTextSize.TitleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.status_composer_title),
+                    fontSize = WuppTextSize.TitleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(
-                    selected = mode == StatusComposerMode.TEXT,
-                    onClick = { mode = StatusComposerMode.TEXT },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.status_composer_text_tab)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF0E5A4A),
-                        selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color(0xFF2BC46D),
-                        containerColor = Color(0xFF212A30),
-                        labelColor = Color(0xFFD0D6DA),
-                        iconColor = Color(0xFF8A979F)
-                    )
-                )
-                FilterChip(
-                    selected = mode == StatusComposerMode.MEDIA,
-                    onClick = { mode = StatusComposerMode.MEDIA },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.status_composer_media_tab)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF0E5A4A),
-                        selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color(0xFF2BC46D),
-                        containerColor = Color(0xFF212A30),
-                        labelColor = Color(0xFFD0D6DA),
-                        iconColor = Color(0xFF8A979F)
-                    )
-                )
-            }
-
-            if (mode == StatusComposerMode.TEXT) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(172.dp)
-                        .clip(RoundedCornerShape(WuppRadius.Large))
-                        .background(STATUS_BG_PALETTE[selectedPaletteIndex])
-                        .padding(18.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = textBody.ifBlank { stringResource(R.string.status_composer_placeholder) },
-                        color = if (textBody.isBlank()) Color.White.copy(alpha = 0.55f) else Color.White,
-                        fontSize = WuppTextSize.Headline,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 5,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    STATUS_BG_PALETTE.forEachIndexed { idx, color ->
-                        val selected = idx == selectedPaletteIndex
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(2.dp, Color(0xFF2BC46D), CircleShape)
-                                    } else {
-                                        Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                                    }
-                                )
-                                .clickable { selectedPaletteIndex = idx }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = textBody,
-                    onValueChange = { if (it.length <= 700) textBody = it },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.status_composer_placeholder),
-                            color = Color(0xFF8A979F)
-                        )
-                    },
-                    minLines = 2,
-                    maxLines = 4,
-                    shape = RoundedCornerShape(WuppRadius.Large),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF2BC46D),
-                        unfocusedBorderColor = Color(0xFF2B3840),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color(0xFF212A30),
-                        unfocusedContainerColor = Color(0xFF212A30)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(190.dp)
-                        .clip(RoundedCornerShape(WuppRadius.Large))
-                        .background(Color(0xFF0C1317))
-                        .border(1.dp, Color(0xFF2B3840), RoundedCornerShape(WuppRadius.Large))
-                        .clickable {
-                            mediaPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterChip(
+                        selected = mode == StatusComposerMode.TEXT,
+                        onClick = { mode = StatusComposerMode.TEXT },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
                             )
                         },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val bmp = previewBitmap
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth()
+                        label = { Text(stringResource(R.string.status_composer_text_tab)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0E5A4A),
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color(0xFF2BC46D),
+                            containerColor = Color(0xFF212A30),
+                            labelColor = Color(0xFFD0D6DA),
+                            iconColor = Color(0xFF8A979F)
                         )
-                        if (isVideoSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.65f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                    )
+                    FilterChip(
+                        selected = mode == StatusComposerMode.MEDIA,
+                        onClick = { mode = StatusComposerMode.MEDIA },
+                        leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.PhotoLibrary,
                                 contentDescription = null,
-                                tint = Color(0xFF2BC46D),
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Text(
-                                text = stringResource(R.string.status_composer_pick_media),
-                                color = Color(0xFFD0D6DA),
-                                fontSize = WuppTextSize.Body,
-                                fontWeight = FontWeight.Medium
+                        },
+                        label = { Text(stringResource(R.string.status_composer_media_tab)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0E5A4A),
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color(0xFF2BC46D),
+                            containerColor = Color(0xFF212A30),
+                            labelColor = Color(0xFFD0D6DA),
+                            iconColor = Color(0xFF8A979F)
+                        )
+                    )
+                }
+
+                if (mode == StatusComposerMode.TEXT) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(172.dp)
+                            .clip(RoundedCornerShape(WuppRadius.Large))
+                            .background(STATUS_BG_PALETTE[selectedPaletteIndex])
+                            .padding(18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = textBody.ifBlank { stringResource(R.string.status_composer_placeholder) },
+                            color = if (textBody.isBlank()) Color.White.copy(alpha = 0.55f) else Color.White,
+                            fontSize = WuppTextSize.Headline,
+                            lineHeight = 26.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        STATUS_BG_PALETTE.forEachIndexed { idx, color ->
+                            val selected = idx == selectedPaletteIndex
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(2.dp, Color(0xFF2BC46D), CircleShape)
+                                        } else {
+                                            Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                        }
+                                    )
+                                    .clickable { selectedPaletteIndex = idx }
                             )
                         }
                     }
-                }
-
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { statusCamera.open() },
-                    enabled = !isSharing,
-                    shape = RoundedCornerShape(WuppRadius.Large),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B3840)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoCamera,
-                        contentDescription = null,
-                        tint = Color(0xFF2BC46D),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.chat_camera),
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                if (pickedMediaUri != null) {
                     OutlinedTextField(
-                        value = mediaCaption,
-                        onValueChange = { if (it.length <= 500) mediaCaption = it },
+                        value = textBody,
+                        onValueChange = { if (it.length <= 700) textBody = it },
                         placeholder = {
                             Text(
-                                text = stringResource(R.string.chat_media_add_caption),
+                                text = stringResource(R.string.status_composer_placeholder),
                                 color = Color(0xFF8A979F)
                             )
                         },
-                        maxLines = 3,
+                        minLines = 2,
+                        maxLines = 4,
                         shape = RoundedCornerShape(WuppRadius.Large),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Color(0xFF2BC46D),
@@ -380,31 +287,137 @@ fun StatusComposerSheet(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .clip(RoundedCornerShape(WuppRadius.Large))
+                            .background(Color(0xFF0C1317))
+                            .border(1.dp, Color(0xFF2B3840), RoundedCornerShape(WuppRadius.Large))
+                            .clickable {
+                                mediaPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val bmp = previewBitmap
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (isVideoSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.65f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhotoLibrary,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2BC46D),
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.status_composer_pick_media),
+                                    color = Color(0xFFD0D6DA),
+                                    fontSize = WuppTextSize.Body,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { statusCamera.open() },
+                        enabled = !isSharing,
+                        shape = RoundedCornerShape(WuppRadius.Large),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B3840)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoCamera,
+                            contentDescription = null,
+                            tint = Color(0xFF2BC46D),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.chat_camera),
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    if (pickedMediaUri != null) {
+                        OutlinedTextField(
+                            value = mediaCaption,
+                            onValueChange = { if (it.length <= 500) mediaCaption = it },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.chat_media_add_caption),
+                                    color = Color(0xFF8A979F)
+                                )
+                            },
+                            maxLines = 3,
+                            shape = RoundedCornerShape(WuppRadius.Large),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF2BC46D),
+                                unfocusedBorderColor = Color(0xFF2B3840),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedContainerColor = Color(0xFF212A30),
+                                unfocusedContainerColor = Color(0xFF212A30)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
+                        .background(Color(0xFF1E2A30))
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Security,
+                        contentDescription = null,
+                        tint = Color(0xFF2BC46D),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.status_composer_zero_risk_note),
+                        color = Color(0xFFAEB8BF),
+                        fontSize = WuppTextSize.Label,
+                        lineHeight = 16.sp
+                    )
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(WuppRadius.Medium))
-                    .background(Color(0xFF1E2A30))
-                    .padding(horizontal = 12.dp, vertical = 9.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Security,
-                    contentDescription = null,
-                    tint = Color(0xFF2BC46D),
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = stringResource(R.string.status_composer_zero_risk_note),
-                    color = Color(0xFFAEB8BF),
-                    fontSize = WuppTextSize.Label,
-                    lineHeight = 16.sp
-                )
-            }
+            Spacer(modifier = Modifier.height(12.dp))
 
             val canShare = !isSharing && if (mode == StatusComposerMode.TEXT) {
                 textBody.trim().isNotEmpty()
