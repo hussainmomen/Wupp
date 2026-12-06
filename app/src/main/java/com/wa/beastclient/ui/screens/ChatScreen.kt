@@ -50,6 +50,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1163,9 +1164,6 @@ fun ChatScreen(
         )
     }
     val latestDraftText by androidx.compose.runtime.rememberUpdatedState(draftValue.text)
-    LaunchedEffect(chatJid, draftValue.text) {
-        viewModel.saveChatDraft(chatJid, draftValue.text)
-    }
     DisposableEffect(chatJid, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
@@ -1228,6 +1226,15 @@ fun ChatScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val draftFocusRequester = remember { FocusRequester() }
     val draftInteractionSource = remember { MutableInteractionSource() }
+    val draftFocused by draftInteractionSource.collectIsFocusedAsState()
+    // Saving the draft on every keystroke made the field re-read a just-saved draft while the
+    // keyboard was still mid-edit, which is how stale text reached the keyboard. Save when the
+    // composer isn't focused instead, plus on pause/stop further down.
+    LaunchedEffect(chatJid, draftValue.text, draftFocused) {
+        if (!draftFocused) {
+            viewModel.saveChatDraft(chatJid, draftValue.text)
+        }
+    }
     val density = LocalDensity.current
     val maxLandscapeDockDp = (LocalConfiguration.current.screenHeightDp * 0.48f).dp
     val imeBottomPx = WindowInsets.ime.getBottom(density)

@@ -63,9 +63,9 @@ fun KeyboardImageReceiver(
                 nextHandler.startInputMethod(object : PlatformTextInputMethodRequest {
                     override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
                         val base = request.createInputConnection(outAttributes)
-                        if (!currentEnabled) return base
+                        if (!currentEnabled) return FreshTextInputConnection(base)
                         EditorInfoCompat.setContentMimeTypes(outAttributes, KEYBOARD_IMAGE_MIME_TYPES)
-                        return InputConnectionCompat.createWrapper(base, outAttributes) { info, flags, _ ->
+                        val wrapped = InputConnectionCompat.createWrapper(base, outAttributes) { info, flags, _ ->
                             val description = info.description
                             val mime = pickKeyboardImageMime(
                                 (0 until description.mimeTypeCount).map { description.getMimeType(it) }
@@ -79,6 +79,8 @@ fun KeyboardImageReceiver(
                             }
                             true
                         }
+                        // Also answer reads from the text the field currently holds (FreshTextInputConnection).
+                        return FreshTextInputConnection(wrapped)
                     }
                 })
             }

@@ -712,7 +712,12 @@ fun WuppTheme(
             motionScheme = MotionScheme.standard(),
             shapes = expressiveShapes,
             typography = typography,
-            content = content
+            content = {
+                // Every text field answers the keyboard with the text it currently holds, so a
+                // backspace can't take the space between two words along with the letter
+                // (see FreshTextInputFix).
+                com.wa.beastclient.ui.components.FreshTextInputFix { content() }
+            }
         )
     }
 }
