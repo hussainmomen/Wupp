@@ -426,6 +426,19 @@ object Whatsbridge {
         isFromMe: Boolean
     ) = nativeSendStatusReply(authorJid, statusId, replyText, origType, origBody, isFromMe)
 
+    /** Posts a status from Wupp itself. kind is "text", "image" or "video". Throws if it fails. */
+    @JvmStatic
+    fun sendStatusPost(
+        kind: String,
+        text: String,
+        backgroundArgb: Int,
+        filePath: String,
+        caption: String,
+        durationSec: Int,
+        thumbnailPath: String,
+        recipientsCsv: String
+    ): String = nativeSendStatusPost(kind, text, backgroundArgb, filePath, caption, durationSec, thumbnailPath, recipientsCsv).orEmpty()
+
     @JvmStatic
     fun sendStatusReaction(authorJid: String, statusId: String, emoji: String) =
         nativeSendStatusReaction(authorJid, statusId, emoji)
@@ -664,6 +677,16 @@ object Whatsbridge {
         origBody: String,
         isFromMe: Boolean
     )
+    private external fun nativeSendStatusPost(
+        kind: String,
+        text: String,
+        backgroundArgb: Int,
+        filePath: String,
+        caption: String,
+        durationSec: Int,
+        thumbnailPath: String,
+        recipientsCsv: String
+    ): String?
     private external fun nativeSendStatusReaction(
         authorJid: String,
         statusId: String,

@@ -1579,3 +1579,45 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSetOutbo
         },
     );
 }
+
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendStatusPost<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    kind: JString<'a>,
+    text: JString<'a>,
+    background_argb: jint,
+    file_path: JString<'a>,
+    caption: JString<'a>,
+    duration_sec: jint,
+    thumbnail_path: JString<'a>,
+    recipients_csv: JString<'a>,
+) -> jstring {
+    let k = jstr(&mut env, &kind);
+    let t = jstr(&mut env, &text);
+    let fp = jstr(&mut env, &file_path);
+    let cap = jstr(&mut env, &caption);
+    let tp = jstr(&mut env, &thumbnail_path);
+    let rc = jstr(&mut env, &recipients_csv);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(messaging::send_status_post(
+        &rt,
+        &k,
+        &t,
+        background_argb as u32,
+        &fp,
+        &cap,
+        duration_sec,
+        &tp,
+        &rc,
+    )) {
+        Ok(msg) => new_jstr(&mut env, &msg),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}

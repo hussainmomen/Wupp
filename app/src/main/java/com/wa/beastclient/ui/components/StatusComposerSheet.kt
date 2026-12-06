@@ -74,7 +74,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.wa.beastclient.R
-import com.wa.beastclient.domain.security.AppLockManager
+import androidx.compose.ui.graphics.toArgb
+import com.wa.beastclient.data.db.WaUiDatabase
+import com.wa.bridge.whatsbridge.Whatsbridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,7 +151,8 @@ fun StatusComposerSheet(
         }
     }
 
-    val noWaFallbackText = stringResource(R.string.status_composer_no_wa_fallback)
+    val postedText = stringResource(R.string.status_composer_posted)
+    val postFailedText = stringResource(R.string.status_composer_post_failed)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -430,26 +433,24 @@ fun StatusComposerSheet(
                     if (!canShare) return@Button
                     isSharing = true
                     scope.launch {
-                        val launchedDirectly = if (mode == StatusComposerMode.TEXT) {
-                            launchWhatsAppTextStatusShare(context, textBody.trim())
+                        val error = postStatusFromWupp(
+                            context = context,
+                            isText = mode == StatusComposerMode.TEXT,
+                            text = textBody.trim(),
+                            backgroundArgb = STATUS_BG_PALETTE[selectedPaletteIndex.coerceIn(0, STATUS_BG_PALETTE.lastIndex)].toArgb(),
+                            mediaUri = pickedMediaUri,
+                            mimeType = pickedMimeType,
+                            isVideo = isVideoSelected,
+                            caption = mediaCaption.trim()
+                        )
+                        if (error == null) {
+                            Toast.makeText(context, postedText, Toast.LENGTH_SHORT).show()
+                            isSharing = false
+                            onDismiss()
                         } else {
-                            val uri = pickedMediaUri
-                            if (uri != null) {
-                                launchWhatsAppMediaStatusShare(
-                                    context = context,
-                                    sourceUri = uri,
-                                    rawMimeType = pickedMimeType,
-                                    caption = mediaCaption.trim()
-                                )
-                            } else {
-                                true
-                            }
+                            Toast.makeText(context, postFailedText + ": " + error, Toast.LENGTH_LONG).show()
+                            isSharing = false
                         }
-                        if (!launchedDirectly) {
-                            Toast.makeText(context, noWaFallbackText, Toast.LENGTH_SHORT).show()
-                        }
-                        isSharing = false
-                        onDismiss()
                     }
                 },
                 enabled = canShare,
@@ -480,72 +481,81 @@ fun StatusComposerSheet(
     }
 }
 
-private suspend fun launchWhatsAppTextStatusShare(context: Context, text: String): Boolean =
-    withContext(Dispatchers.Main) {
-        val base = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        startWhatsAppShareIntent(context, base)
-    }
-
-private suspend fun launchWhatsAppMediaStatusShare(
+/** Posts the status from inside Wupp through the Rust engine. Returns null on success, else a short error. */
+private suspend fun postStatusFromWupp(
     context: Context,
-    sourceUri: Uri,
-    rawMimeType: String?,
+    isText: Boolean,
+    text: String,
+    backgroundArgb: Int,
+    mediaUri: Uri?,
+    mimeType: String?,
+    isVideo: Boolean,
     caption: String
-): Boolean {
-    val mime = rawMimeType?.takeIf { it.isNotBlank() && it != "application/octet-stream" } ?: "image/*"
-    val shareUri = withContext(Dispatchers.IO) {
-        val ext = when {
-            mime.contains("mp4", ignoreCase = true) -> "mp4"
-            mime.contains("png", ignoreCase = true) -> "png"
-            mime.contains("webp", ignoreCase = true) -> "webp"
-            mime.contains("gif", ignoreCase = true) -> "gif"
-            mime.startsWith("video/", ignoreCase = true) -> "mp4"
-            else -> "jpg"
+): String? = withContext(Dispatchers.IO) {
+    try {
+        val app = context.applicationContext
+        val recipients = run {
+            val all = WaUiDatabase.getInstance(app).waDao().getAllContactsOnce()
+                .filter { it.jid.endsWith("@s.whatsapp.net") || it.jid.endsWith("@lid") }
+            val saved = all.filter { it.isSaved }
+            (if (saved.isNotEmpty()) saved else all).joinToString(",") { it.jid }
         }
-        runCatching {
-            val tmpFile = File(context.cacheDir, "status_share_${System.currentTimeMillis()}.$ext")
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                FileOutputStream(tmpFile).use { output -> input.copyTo(output) }
-            }
-            if (tmpFile.exists() && tmpFile.length() > 0L) {
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tmpFile)
+        if (recipients.isBlank()) return@withContext "no contacts yet"
+        if (isText) {
+            Whatsbridge.sendStatusPost("text", text, backgroundArgb, "", "", 0, "", recipients)
+        } else {
+            val uri = mediaUri ?: return@withContext "no media"
+            val video = isVideo || (mimeType?.startsWith("video/", ignoreCase = true) == true)
+            val dir = File(app.cacheDir, "status_post").apply { mkdirs() }
+            val out = File(dir, "status_${System.currentTimeMillis()}." + if (video) "mp4" else "jpg")
+            if (video) {
+                app.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(out).use { o -> input.copyTo(o) }
+                } ?: return@withContext "cannot read the file"
             } else {
-                sourceUri
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                app.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
+                val bmp = app.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                } ?: return@withContext "cannot read the photo"
+                val rotation = runCatching {
+                    app.contentResolver.openInputStream(uri)?.use { ins ->
+                        when (android.media.ExifInterface(ins).getAttributeInt(
+                            android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                            6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f
+                        }
+                    } ?: 0f
+                }.getOrDefault(0f)
+                val upright = if (rotation != 0f) {
+                    Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height,
+                        android.graphics.Matrix().apply { postRotate(rotation) }, true)
+                } else bmp
+                FileOutputStream(out).use { upright.compress(Bitmap.CompressFormat.JPEG, 85, it) }
             }
-        }.getOrDefault(sourceUri)
-    }
-
-    return withContext(Dispatchers.Main) {
-        val base = Intent(Intent.ACTION_SEND).apply {
-            type = mime
-            putExtra(Intent.EXTRA_STREAM, shareUri)
-            if (caption.isNotBlank()) {
-                putExtra(Intent.EXTRA_TEXT, caption)
+            val meta = com.wa.beastclient.data.media.OutboundMediaMeta.build(out, video, app.cacheDir)
+            var durationSec = 0
+            if (video) {
+                durationSec = runCatching {
+                    val r = android.media.MediaMetadataRetriever()
+                    try {
+                        r.setDataSource(out.absolutePath)
+                        ((r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000L).toInt()
+                    } finally { runCatching { r.release() } }
+                }.getOrDefault(0)
             }
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            Whatsbridge.sendStatusPost(
+                if (video) "video" else "image", "", 0,
+                out.absolutePath, caption, durationSec,
+                meta?.thumbnail?.absolutePath ?: "", recipients
+            )
+            out.delete()
         }
-        startWhatsAppShareIntent(context, base)
+        null
+    } catch (t: Throwable) {
+        (t.message ?: t.javaClass.simpleName).take(120)
     }
-}
-
-private fun startWhatsAppShareIntent(context: Context, baseIntent: Intent): Boolean {
-    AppLockManager.suspendNextBackgroundLock()
-    for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
-        try {
-            val targeted = Intent(baseIntent).setPackage(pkg)
-            context.startActivity(targeted)
-            return true
-        } catch (_: ActivityNotFoundException) {
-            // Try next WhatsApp package or chooser
-        }
-    }
-    runCatching {
-        context.startActivity(Intent.createChooser(baseIntent, context.getString(R.string.status_composer_title)))
-    }
-    return false
 }
 
 private fun loadStatusMediaPreviewBitmap(context: Context, uri: Uri, isVideo: Boolean): Bitmap? {

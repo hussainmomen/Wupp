@@ -3086,3 +3086,80 @@ mod tests {
         assert!(vo);
     }
 }
+
+
+/// Posts a status (story) straight from Wupp: kind is "text", "image" or "video".
+pub async fn send_status_post(
+    runtime: &BridgeRuntime,
+    kind: &str,
+    text: &str,
+    background_argb: u32,
+    file_path: &str,
+    caption: &str,
+    duration_sec: i32,
+    thumbnail_path: &str,
+    recipients_csv: &str,
+) -> Result<String, String> {
+    let client = runtime
+        .client_arc()
+        .ok_or_else(|| "client not connected".to_string())?;
+    let mut recipients = Vec::new();
+    for raw in split_csv(recipients_csv) {
+        let low = raw.to_ascii_lowercase();
+        if low.contains("@g.us") || low.contains("broadcast") || low.contains("newsletter") || low.contains("@bot") {
+            continue;
+        }
+        if let Ok(j) = parse_jid_flexible(&raw) {
+            if !recipients.contains(&j) {
+                recipients.push(j);
+            }
+        }
+    }
+    if recipients.is_empty() {
+        return Err("no contacts to post the status to".to_string());
+    }
+    let opts = whatsapp_rust::StatusSendOptions::default();
+    let cap = if caption.trim().is_empty() { None } else { Some(caption.trim()) };
+    let res = match kind {
+        "text" => {
+            client
+                .status()
+                .send_text(
+                    text,
+                    background_argb,
+                    wa::message::extended_text_message::FontType::SYSTEM,
+                    &recipients,
+                    opts,
+                )
+                .await
+        }
+        "image" | "video" => {
+            let path_owned = file_path.to_string();
+            let data = tokio::task::spawn_blocking(move || std::fs::read(&path_owned))
+                .await
+                .map_err(|e| format!("read task failed: {e}"))?
+                .map_err(|e| format!("failed to read {file_path}: {e}"))?;
+            let thumb = if thumbnail_path.is_empty() {
+                Vec::new()
+            } else {
+                std::fs::read(thumbnail_path).ok().filter(|b| b.len() <= 200 * 1024).unwrap_or_default()
+            };
+            let media_type = if kind == "image" { MediaType::Image } else { MediaType::Video };
+            let upload = client
+                .upload(data, media_type, UploadOptions::default())
+                .await
+                .map_err(|e| format!("status media upload failed: {e}"))?;
+            if kind == "image" {
+                client.status().send_image(upload, thumb, cap, &recipients, opts).await
+            } else {
+                client
+                    .status()
+                    .send_video(upload, thumb, duration_sec.max(0) as u32, cap, &recipients, opts)
+                    .await
+            }
+        }
+        other => return Err(format!("unknown status kind: {other}")),
+    };
+    res.map(|_| format!("posted to {} contacts", recipients.len()))
+        .map_err(|e| format!("status post failed: {e}"))
+}
