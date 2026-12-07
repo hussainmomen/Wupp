@@ -89,19 +89,32 @@ fun BulkRevokeSentMessagesDialog(
                     }
 
                     BulkRevokePhase.CONFIRM -> {
-                        if (pending == 0) {
+                        if (state.totalSent == 0) {
+                            Text(
+                                stringResource(R.string.bulk_revoke_body_empty),
+                                fontSize = WuppTextSize.Body
+                            )
+                        } else if (pending == 0) {
                             Text(
                                 stringResource(R.string.bulk_revoke_body_none_eligible, state.totalSent),
                                 fontSize = WuppTextSize.Body
                             )
                         } else {
                             Text(
-                                stringResource(
-                                    R.string.bulk_revoke_body,
-                                    state.totalSent,
-                                    pending,
-                                    state.tooOld
-                                ),
+                                text = if (state.tooOld == 0) {
+                                    stringResource(
+                                        R.string.bulk_revoke_body_all_fresh,
+                                        state.totalSent,
+                                        pending
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.bulk_revoke_body,
+                                        state.totalSent,
+                                        pending,
+                                        state.tooOld
+                                    )
+                                },
                                 fontSize = WuppTextSize.Body
                             )
                             Spacer(Modifier.height(10.dp))

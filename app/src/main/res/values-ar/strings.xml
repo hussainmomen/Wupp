@@ -2160,4 +2160,6 @@
     <string name="bulk_revoke_reason_invalid">الرسالة مابقتش موجودة</string>
     <string name="bulk_revoke_reason_other">واتساب رفضها</string>
     <string name="bulk_revoke_note">واحدة واحدة وفي الخلفية. واتساب ممكن يرفض بعضهم، وأي رسالة يرفضها هتفضل ظاهرة للناس التانية.</string>
+    <string name="bulk_revoke_body_empty">مفيش رسائل انت بعتها في الشات ده.</string>
+    <string name="bulk_revoke_body_all_fresh">انت بعت %1$d رسالة في الشات ده. %2$d منهم ينفع يتحذفوا لدى الجميع دلوقتي.</string>
 </resources>

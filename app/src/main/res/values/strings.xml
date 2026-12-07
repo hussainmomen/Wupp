@@ -2270,4 +2270,6 @@
     <string name="bulk_revoke_reason_invalid">message no longer exists</string>
     <string name="bulk_revoke_reason_other">WhatsApp refused it</string>
     <string name="bulk_revoke_note">One at a time, in the background. WhatsApp can still refuse some of them; anything it refuses stays visible to other people.</string>
+    <string name="bulk_revoke_body_empty">You have not sent any messages in this chat.</string>
+    <string name="bulk_revoke_body_all_fresh">You sent %1$d messages in this chat. %2$d can be deleted for everyone now.</string>
 </resources>
