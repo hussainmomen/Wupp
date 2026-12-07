@@ -36,6 +36,12 @@ data class MessageMediaRef(
     @ColumnInfo(name = "is_deleted_by_sender") val isDeletedBySender: Boolean = false
 )
 
+/** Just the id and time of one message the user sent: enough for a bulk revoke, nothing to hold. */
+data class OwnMessageRef(
+    val id: String,
+    val timestamp: Long
+)
+
 @Dao
 interface WaDao {
     /** Every message that has a downloaded file on this phone (#464). */
@@ -611,6 +617,23 @@ interface WaDao {
 
     @Query("SELECT * FROM messages WHERE chat_jid = :chatJid ORDER BY timestamp DESC, id DESC")
     suspend fun getMessagesForChat(chatJid: String): List<MessageEntity>
+
+    /**
+     * The user's own live messages in a chat, ids and times only.
+     *
+     * A bulk revoke needs nothing else, and a chat can hold tens of thousands of messages: reading
+     * full rows there would pull every body into memory on a low-RAM phone.
+     */
+    @Query(
+        """
+        SELECT id, timestamp FROM messages
+        WHERE chat_jid = :chatJid AND is_from_me = 1 AND is_deleted_by_sender = 0
+          AND msg_type NOT IN ('SYSTEM', 'CALL')
+          AND id NOT LIKE 'LOCAL!_%' ESCAPE '!' AND id NOT LIKE 'MEDIA!_%' ESCAPE '!'
+        ORDER BY timestamp DESC
+        """
+    )
+    suspend fun getOwnMessageRefsForChat(chatJid: String): List<OwnMessageRef>
 
     @Query("SELECT * FROM messages WHERE chat_jid = :chatJid AND timestamp > :afterTimestamp ORDER BY timestamp ASC LIMIT 1")
     suspend fun getNextNewerMessage(chatJid: String, afterTimestamp: Long): MessageEntity?

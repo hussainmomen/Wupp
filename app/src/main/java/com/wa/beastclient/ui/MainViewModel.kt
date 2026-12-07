@@ -2366,12 +2366,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bulkRevokeJob = null
         _bulkRevoke.value = BulkRevokeState(chatJid = chatJid, phase = BulkRevokePhase.PREPARING)
         viewModelScope.launch(Dispatchers.IO) {
-            val rows = runCatching { dao.getMessagesForChat(chatJid) }.getOrDefault(emptyList())
-            val mine = rows.filter {
-                it.isFromMe && !it.isDeletedBySender && it.id.isNotBlank() &&
-                    it.msgType != "SYSTEM" && it.msgType != "CALL" &&
-                    !it.id.startsWith("LOCAL!") && !it.id.startsWith("MEDIA!")
-            }
+            // Ids and times only: a chat can hold tens of thousands of messages, and this phone
+            // has 1 GB of RAM. The SQL does the filtering.
+            val mine = runCatching { dao.getOwnMessageRefsForChat(chatJid) }.getOrDefault(emptyList())
             val now = System.currentTimeMillis()
             val fresh = mine.filter { now - it.timestamp <= REVOKE_WINDOW_MS }
             _bulkRevoke.value = BulkRevokeState(
