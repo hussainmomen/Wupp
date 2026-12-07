@@ -2143,4 +2143,21 @@
     <string name="quick_schedule_done">تمت الجدولة في %1$s</string>
     <string name="status_composer_posted">تم نشر الحالة</string>
     <string name="status_composer_post_failed">تعذر نشر الحالة</string>
+    <string name="bulk_revoke_menu">حذف كل رسائلي</string>
+    <string name="bulk_revoke_title">حذف رسائلك؟</string>
+    <string name="bulk_revoke_preparing">بعدّ الرسائل اللي بعتها...</string>
+    <string name="bulk_revoke_body">انت بعت %1$d رسالة في الشات ده. %2$d منهم ينفع يتحذفوا لدى الجميع دلوقتي. %3$d أقدم من الحد اللي واتساب بيسمح بيه (يومين و12 ساعة) ومش هينفع يتحذفوا.</string>
+    <string name="bulk_revoke_body_none_eligible">انت بعت %1$d رسالة في الشات ده، بس كلهم أقدم من الحد اللي واتساب بيسمح بيه (يومين و12 ساعة)، فمفيش حاجة تنفع تتحذف لدى الجميع.</string>
+    <string name="bulk_revoke_confirm">احذف %1$d لدى الجميع</string>
+    <string name="bulk_revoke_running">بيحذف %1$d من %2$d...</string>
+    <string name="bulk_revoke_deleted_so_far">اتحذف لدى الجميع لحد دلوقتي: %1$d</string>
+    <string name="bulk_revoke_stop">وقف</string>
+    <string name="bulk_revoke_done_title">خلص</string>
+    <string name="bulk_revoke_done_deleted">اتحذف لدى الجميع: %1$d من %2$d</string>
+    <string name="bulk_revoke_done_skipped">اتخطى، أقدم من الحد المسموح: %1$d</string>
+    <string name="bulk_revoke_done_failed">مقدرش يتبعت: %1$d (%2$s)</string>
+    <string name="bulk_revoke_reason_offline">الاتصال قطع</string>
+    <string name="bulk_revoke_reason_invalid">الرسالة مابقتش موجودة</string>
+    <string name="bulk_revoke_reason_other">واتساب رفضها</string>
+    <string name="bulk_revoke_note">واحدة واحدة وفي الخلفية. واتساب ممكن يرفض بعضهم، وأي رسالة يرفضها هتفضل ظاهرة للناس التانية.</string>
 </resources>

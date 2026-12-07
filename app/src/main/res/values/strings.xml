@@ -2253,4 +2253,21 @@
     <string name="quick_schedule_done">Scheduled for %1$s</string>
     <string name="status_composer_posted">Status posted</string>
     <string name="status_composer_post_failed">Could not post the status</string>
+    <string name="bulk_revoke_menu">Delete all my messages</string>
+    <string name="bulk_revoke_title">Delete your messages?</string>
+    <string name="bulk_revoke_preparing">Counting the messages you sent...</string>
+    <string name="bulk_revoke_body">You sent %1$d messages in this chat. %2$d can be deleted for everyone now. %3$d are older than WhatsApp allows (2 days 12 hours) and will be skipped.</string>
+    <string name="bulk_revoke_body_none_eligible">You sent %1$d messages in this chat, but all of them are older than WhatsApp allows (2 days 12 hours), so none can be deleted for everyone.</string>
+    <string name="bulk_revoke_confirm">Delete %1$d for everyone</string>
+    <string name="bulk_revoke_running">Deleting %1$d of %2$d...</string>
+    <string name="bulk_revoke_deleted_so_far">Deleted for everyone so far: %1$d</string>
+    <string name="bulk_revoke_stop">Stop</string>
+    <string name="bulk_revoke_done_title">Finished</string>
+    <string name="bulk_revoke_done_deleted">Deleted for everyone: %1$d of %2$d</string>
+    <string name="bulk_revoke_done_skipped">Skipped, older than WhatsApp allows: %1$d</string>
+    <string name="bulk_revoke_done_failed">Could not be sent: %1$d (%2$s)</string>
+    <string name="bulk_revoke_reason_offline">connection was lost</string>
+    <string name="bulk_revoke_reason_invalid">message no longer exists</string>
+    <string name="bulk_revoke_reason_other">WhatsApp refused it</string>
+    <string name="bulk_revoke_note">One at a time, in the background. WhatsApp can still refuse some of them; anything it refuses stays visible to other people.</string>
 </resources>

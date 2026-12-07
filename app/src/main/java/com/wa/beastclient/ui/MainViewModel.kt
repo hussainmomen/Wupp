@@ -72,11 +72,16 @@ import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.PrimaryHeartbeatStatus
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.components.StagedOutboundMedia
+import com.wa.beastclient.ui.components.BulkRevokePhase
+import com.wa.beastclient.ui.components.BulkRevokeReason
+import com.wa.beastclient.ui.components.BulkRevokeState
 import com.wa.beastclient.ui.components.probeVideoMetadata
 import com.wa.beastclient.ui.theme.LocaleHelper
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.flowOn
 import com.wa.beastclient.core.flow.throttleLatest
 import java.util.concurrent.ConcurrentHashMap
@@ -2344,6 +2349,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---- Delete every message the user sent in one chat, for everyone ----
+
+    private val _bulkRevoke = MutableStateFlow<BulkRevokeState?>(null)
+    val bulkRevoke: StateFlow<BulkRevokeState?> = _bulkRevoke.asStateFlow()
+    private var bulkRevokeJob: Job? = null
+
+    /**
+     * Loads what the user sent in [chatJid] and asks for confirmation.
+     *
+     * WhatsApp only takes a message back for 2 days 12 hours after it was sent, so anything older
+     * is counted and skipped up front instead of costing a request that cannot work.
+     */
+    fun beginBulkRevokeMyMessages(chatJid: String) {
+        bulkRevokeJob?.cancel()
+        bulkRevokeJob = null
+        _bulkRevoke.value = BulkRevokeState(chatJid = chatJid, phase = BulkRevokePhase.PREPARING)
+        viewModelScope.launch(Dispatchers.IO) {
+            val rows = runCatching { dao.getMessagesForChat(chatJid) }.getOrDefault(emptyList())
+            val mine = rows.filter {
+                it.isFromMe && !it.isDeletedBySender && it.id.isNotBlank() &&
+                    it.msgType != "SYSTEM" && it.msgType != "CALL" &&
+                    !it.id.startsWith("LOCAL!") && !it.id.startsWith("MEDIA!")
+            }
+            val now = System.currentTimeMillis()
+            val fresh = mine.filter { now - it.timestamp <= REVOKE_WINDOW_MS }
+            _bulkRevoke.value = BulkRevokeState(
+                chatJid = chatJid,
+                phase = BulkRevokePhase.CONFIRM,
+                totalSent = mine.size,
+                tooOld = mine.size - fresh.size,
+                idsToDelete = fresh.map { it.id }
+            )
+        }
+    }
+
+    /** Walks the list one message at a time; WhatsApp rate-limits revokes, so they never overlap. */
+    fun confirmBulkRevokeMyMessages() {
+        val start = _bulkRevoke.value ?: return
+        if (start.phase != BulkRevokePhase.CONFIRM || start.idsToDelete.isEmpty()) return
+        bulkRevokeJob?.cancel()
+        bulkRevokeJob = viewModelScope.launch(Dispatchers.IO) {
+            var state = start.copy(phase = BulkRevokePhase.RUNNING)
+            _bulkRevoke.value = state
+            for ((index, id) in start.idsToDelete.withIndex()) {
+                if (!isActive) break
+                val result = WaRealtimeService.revokeMessageForEveryone(appContext, start.chatJid, id)
+                state = if (result.isSuccess) {
+                    state.copy(deleted = state.deleted + 1)
+                } else {
+                    val reason = classifyBulkRevokeFailure(result.exceptionOrNull()?.message)
+                    state.copy(
+                        failures = state.failures + (reason to (state.failures[reason] ?: 0) + 1)
+                    )
+                }
+                state = state.copy(processed = index + 1)
+                _bulkRevoke.value = state
+                if (index < start.idsToDelete.lastIndex) kotlinx.coroutines.delay(REVOKE_GAP_MS)
+            }
+            _bulkRevoke.value = state.copy(phase = BulkRevokePhase.DONE)
+        }
+    }
+
+    fun stopBulkRevokeMyMessages() {
+        bulkRevokeJob?.cancel()
+        bulkRevokeJob = null
+        _bulkRevoke.value = _bulkRevoke.value?.copy(phase = BulkRevokePhase.DONE)
+    }
+
+    fun dismissBulkRevoke() {
+        if (_bulkRevoke.value?.phase == BulkRevokePhase.RUNNING) return
+        _bulkRevoke.value = null
+    }
+
+    private fun classifyBulkRevokeFailure(message: String?): BulkRevokeReason {
+        val text = message.orEmpty().lowercase()
+        return when {
+            "not logged in" in text || "not connected" in text || "offline" in text ->
+                BulkRevokeReason.OFFLINE
+            "invalid message id" in text || "not found" in text -> BulkRevokeReason.INVALID
+            else -> BulkRevokeReason.OTHER
+        }
+    }
+
     fun markChatReadExplicitly(chatJid: String) {
         viewModelScope.launch {
             WaRealtimeService.markChatReadExplicitly(appContext, chatJid)
@@ -3841,3 +3929,9 @@ internal fun groupsWithUnsavedSender(
     }
     .map { it.chatJid }
     .toSet()
+
+/** WhatsApp lets a sender take a message back for 2 days 12 hours; older ones cannot be revoked. */
+private const val REVOKE_WINDOW_MS = 60L * 60L * 1000L
+
+/** Gap between revokes: WhatsApp rate-limits them, so one at a time with breathing room. */
+private const val REVOKE_GAP_MS = 450L

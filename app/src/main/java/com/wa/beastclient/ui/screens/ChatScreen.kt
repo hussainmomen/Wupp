@@ -109,6 +109,7 @@ import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallMade
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.CallMissed
 import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Close
@@ -2390,6 +2391,14 @@ fun ChatScreen(
                                             // Only this chat (#388). If the global switch is what hides
                                             // them, showing them here turns that switch off.
                                             viewModel.setChatHideNamesAndDps(chatJid, next)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.bulk_revoke_menu)) },
+                                        leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
+                                        onClick = {
+                                            showOverflow = false
+                                            viewModel.beginBulkRevokeMyMessages(chatJid)
                                         }
                                     )
                                 }
@@ -6463,6 +6472,17 @@ fun ChatScreen(
                 viewModel.forwardMessages(forwardTargets, targetJids)
                 forwardTargets = emptyList()
             }
+        )
+    }
+
+    // Delete every message the user sent in this chat, for everyone
+    val bulkRevokeState by viewModel.bulkRevoke.collectAsStateWithLifecycle()
+    bulkRevokeState?.let { bulkState ->
+        com.wa.beastclient.ui.components.BulkRevokeSentMessagesDialog(
+            state = bulkState,
+            onConfirm = { viewModel.confirmBulkRevokeMyMessages() },
+            onStop = { viewModel.stopBulkRevokeMyMessages() },
+            onDismiss = { viewModel.dismissBulkRevoke() }
         )
     }
 
